@@ -15,23 +15,18 @@
     <div id="sc-banner"><span id="sc-label">SAFETY CAR</span><span id="sc-delta">+0.000</span></div>
 	<div id="flag-alert"></div>
 	<div id="event-note"></div>
-<div class="dash-frame frame_border_colour_y" id="dash-frame">
+<div class="dash-frame" id="dash-frame">
     <div class="rev-strip" id="rev-strip"></div>
     <div class="screen2" style="margin-top: 20px;">
 
         <div class="data-grid">
-            
-            <div class="data-block blk-session"><div class="label">Session</div><div class="sessionlabel" id="session-name">--</div></div>
-            <div class="data-block blk-lap"><div class="label">Laps</div><div class="value" id="lap-info">0/0</div></div>
-            <div class="data-block blk-fuel"><div class="label">Fuel Laps</div><div class="value" id="fuel-laps">0.0</div></div>
-            <div class="data-block blk-position"><div class="label">Position</div><div class="value" id="position">0/0</div></div>
-            <div class="data-block blk-psw"><div class="label">Pit Stop Window Ideal</div><div class="value" id="psw-lap">0</div></div>
-            
-            
-            <div class="data-block blk-rejoin"><div class="label">Rejoin Pos</div><div class="value" id="rejoin-pos">0</div></div>
-
-            <div class="data-block blk-bias"><div class="label">Brake Bias</div><div class="value" id="brake-bias">0%</div></div>
-            <div class="data-block"><div class="label">DRS</div><div class="leds" id="drs-led"></div></div>
+	    <div class="data-block blk-session"><div class="label2">Session</div><div class="sessionlabel" id="session-name">--</div></div>
+            <div class="data-block blk-lap"><div class="label2">Lap</div><div class="value" id="lap-info">0/0</div></div>
+            <div class="data-block blk-fuel"><div class="label2">Fuel Laps</div><div class="value" id="fuel-laps">0.0</div></div>
+            <div class="data-block blk-position"><div class="label2">Position</div><div class="value" id="position">0/0</div></div>
+            <div class="data-block blk-rejoin"><div class="label2">Rejoin Pos</div><div class="value" id="rejoin-pos">0</div></div>
+            <div class="data-block blk-bias"><div class="label2">Brake Bias</div><div class="value" id="brake-bias">0%</div></div>
+            <div class="data-block blk-drs"><div class="label2">DRS</div><div class="leds" id="drs-led">--</div></div>
 
 
         </div>
@@ -40,7 +35,7 @@
             <div class="display-column">
                 <div id="ers-mode-block">
                     <div class="value" id="ers-mode">None</div>
-                    <div class="label">ERS Mode</div>
+                    <div class="label2">ERS Mode</div>
                 </div>
                 <div id="tyre-wear-container">
                     <div class="tyre-wear-item">
@@ -67,6 +62,7 @@
             </div>
             <div class="display-column">
                 <div class="gear-num" id="gear">N</div>
+                <div class="speed-display" id="speed">000 MPH</div>
             </div>
             <div class="display-column">
                 <div id="bat_bloc">
@@ -81,30 +77,29 @@
         <div class="bottom-row">
 
             <div class="data-block blk-rain">
-                <div class="label">% chance rain</div>
+                <div class="label2">% chance rain</div>
                 <div class="value" id="wx-rain">--</div>
             </div>
 
+
+
             <div class="data-block blk-weather">
-                <div class="label">Weather</div>
-                    <div class="wx-row">
-                        <span class="wx-icon" id="wx-now">-</span>
-                        <span class="wx-arrow">→</span>
-                        <span class="wx-icon" id="wx-next">-</span>
-                        <span class="wx-time" id="wx-time"></span>
+                <div class="label2">Weather</div>
+                <div class="wx-row">
+                    <span class="wx-icon" id="wx-now">-</span>
+                    <span class="wx-arrow">→</span>
+                    <span class="wx-icon" id="wx-next">-</span>
+                    <span class="wx-time" id="wx-time"></span>
                 </div>
             </div>
-
             <div class="data-block blk-gap-ahead">
-                <div class="label">Gap Ahead</div>
+                <div class="label2">Gap Ahead</div>
                 <div class="value" id="gap-ahead">--</div>
             </div>
-            
             <div class="data-block blk-gap-behind">
-                <div class="label">Gap Behind</div>
+                <div class="label2">Gap Behind</div>
                 <div class="value" id="gap-behind">--</div>
             </div>
-        
         </div>
 
     </div>
@@ -116,7 +111,7 @@
     <div id="damage-list"></div></aside>
 </div>
 
-<script src="../assets/dashboard_scripts.js"></script>
+<script src="../assets/dashboard_scripts2.js"></script>
 
 </body>
 </html>
