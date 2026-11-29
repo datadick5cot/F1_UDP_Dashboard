@@ -12,7 +12,10 @@ const $ = id => document.getElementById(id);
 
 const gearEl = $('gear'), brakeBiasEl = $('brake-bias'), drsLedEl = $('drs-led');
 const lapInfoEl = $('lap-info'), positionEl = $('position'), ersModeEl = $('ers-mode');
-const fuelLapsEl = $('fuel-laps'), rejoinPosEl = $('rejoin-pos'), speedEl = $('speed');
+const fuelLapsEl = $('fuel-laps'), rejoinPosEl = $('rejoin-pos');
+
+const pswlap = $('psw-lap');
+
 const revStrip = $('rev-strip'), dashFrame = $('dash-frame');
 const flagAlertEl = $('flag-alert'), pitOverlayEl = $('pit-limiter-overlay');
 const ersDeployedCircleEl = $('ers-deployed-circle'), ersStoreCircleEl = $('ers-store-circle');
@@ -142,7 +145,7 @@ function checkStale() {
     const live = telemetryState.last_live;
     if (live !== lastLive) { lastLive = live; lastLiveChange = Date.now(); }
 
-    const paused = telemetryState.global_data?.m_gamePaused === 1;
+    const paused = telemetryState.globalData?.m_gamePaused === 1;
     const stale = !fetchOk
                || live === undefined
                || (Date.now() - lastLiveChange) > STALE_MS
@@ -184,6 +187,9 @@ function updateExtras(p, g) {
     if (st !== undefined) sessionEl.innerText = SESSION_NAMES[st] || (st ? 'S' + st : '--');
     if (st !== undefined) applyLayout(st);
 
+    const psw = g.m_pitStopWindowIdealLap ?? telemetryState.m_pitStopWindowIdealLap;
+
+
     // Weather now + forecast
     const now = g.m_weather ?? telemetryState.m_weather;
     if (now !== undefined) wxNowEl.innerText = WEATHER_ICONS[now] ?? '-';
@@ -222,7 +228,7 @@ function updateDashboard() {
     if (!telemetryState || Object.keys(telemetryState).length === 0) return;
 
     const playerCarData = telemetryState.player_car_data || {};
-    const globalData = telemetryState.global_data || {};
+    const globalData = telemetryState.globalData || {};
     const flagInfo = flagMap[playerCarData.m_vehicleFiaFlags];
     const rpmPercent = playerCarData.m_revLightsPercent;
 
@@ -268,11 +274,6 @@ function updateDashboard() {
         gearEl.innerText = gearMap[gv] ?? gv;
     }
 
-    // Speed
-    if (playerCarData.m_speed !== undefined) {
-        speedEl.innerText = `${Math.round(playerCarData.m_speed)} MPH`;
-    }
-
     
     // Brake bias
     if (playerCarData.m_brakeBias !== undefined) {
@@ -313,9 +314,13 @@ function updateDashboard() {
     }
 
     // Rejoin position
-    if (playerCarData.m_pitStopRejoinPosition !== undefined) {
-        rejoinPosEl.innerText = playerCarData.m_pitStopRejoinPosition;
-    }
+    rejoinPosEl.innerText = playerCarData.m_pitStopRejoinPosition;
+
+
+    // pit stop window ideal
+    if (globalData.m_pitStopWindowIdealLap !== undefined) {
+        pswlap.innerText = globalData.m_pitStopWindowIdealLap || '--';   // 0 shows as --
+}
 
     // DRS
     if (playerCarData.m_drs !== undefined && playerCarData.m_drsAllowed !== undefined) {
