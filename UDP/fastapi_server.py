@@ -43,7 +43,6 @@ class TelemetryServer:
                 self.app.mount(url, StaticFiles(directory=str(path), html=True), name=folder)
             else:
                 print(f"Static folder not found, not served: {path}")
-                
 
     def _setup_routes(self):
         @self.app.get("/telemetry")

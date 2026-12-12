@@ -4,7 +4,7 @@ import json
 import socket
 
 
-def get_local_ip():    
+def get_local_ip():
     try:
         # Connect to a public server (Google DNS, for example)
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -18,30 +18,30 @@ def get_local_ip():
 class ConfigureVariables:
     """
    setting variables
-   
+
     """
- 
+
     def __init__(self):
         self.config = {}
-        
+
 
     def set_IP(self):
         self.config['IPaddress'] = get_local_ip()
-        
+
     def get_config_path(self):
         base = os.path.expanduser("~/.config")
         return os.path.join(base, "sim_racing_dash.json")
- 
+
     def load_config(self):
         path = self.get_config_path()
         if os.path.exists(path):
             with open(path, "r") as f:
                 self.config = json.load(f)
                 self.set_IP()
-        
+
         # If the files doesnt exist already
         self.set_IP()
- 
+
     def save_config(self):
         path = self.get_config_path()
         os.makedirs(os.path.dirname(path), exist_ok=True)
