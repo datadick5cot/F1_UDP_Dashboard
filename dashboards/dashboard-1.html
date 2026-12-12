@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<link rel="stylesheet" href="../assets/style_sessions2.css">
+<link rel="stylesheet" href="../assets/style_session.css">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>F1 Dashboard 2</title>
@@ -10,6 +10,16 @@
 <body class="stale">
 
 <div id="pit-limiter-overlay"></div>
+<div id="brake-bias-overlay" class="big-overlay">
+    <div class="big-label">BRAKE BIAS</div>
+    <div class="big-value" id="brake-bias-big">0%</div>
+</div>
+<div id="overtake-overlay" class="big-overlay">
+    <div class="big-label">OVERTAKE</div>
+    <div class="big-value" id="overtake-big">0%</div>
+</div>
+
+
 
 <div id="stage">
     <div id="sc-banner"><span id="sc-label">SAFETY CAR</span><span id="sc-delta">+0.000</span></div>

@@ -47,3 +47,18 @@ body {
     inset -2px -2px 3px rgb(255 255 255 / 0.6),
     inset 2px 2px 3px rgb(0 0 0 / 0.6);
 }
+
+
+.panel_settings { max-width: 600px; margin: 0 auto; padding: 24px; box-sizing: border-box; }
+.label_settings { color: #f6ff00; font-size: 20px; text-transform: uppercase; margin-top: 16px; }
+.settings_values { font-size: 24px; font-weight: bold; }
+h5 { font-size: 24px; margin: 6px 0 0 0; }
+.select {
+  font-family: inherit; font-size: 1rem; padding: 10px 14px;
+  background: #222; color: white; border: 2px solid #444; border-radius: 8px;
+}
+.button_style {
+  font-family: inherit; font-size: 1rem; padding: 12px 24px;
+  background: #e10600; color: white; border: 0; border-radius: 10px; cursor: pointer;
+}
+.button_style:hover { background: #ff2a1f; }

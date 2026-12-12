@@ -68,7 +68,7 @@ class BorderlessBrowser(QMainWindow):
         option_menu.addSeparator()
         settings_action = QAction("Settings", self)
         settings_action.triggered.connect(
-            lambda: self.webview.load(QUrl("http://localhost:8000/settings"))
+            lambda: self.webview.load(QUrl("http://localhost:8000/settings/settings.html"))
         )
         option_menu.addAction(settings_action)
         

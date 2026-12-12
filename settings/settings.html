@@ -1,14 +1,16 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-   <link rel="stylesheet" href="../assets/settings.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard Settings</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="settings.css">
 </head>
 <body>
-
-
 <div class="panel_settings">
-<label class='label_settings' for="cars">Select Game to set up Dashboard:</label>
-<br>
+  <label class="label_settings" for="selector">Select Game to set up Dashboard:</label>
+  <br>
   <select class="select" name="Select" id="selector">
     <option value="" disabled selected>Select a game...</option>
     <option value="F1 2024">F1 2024</option>
@@ -17,8 +19,7 @@
   </select>
   <p><br></p>
 
-
-	<button class="button_style" type="button">Set Game Variables</button>
+  <button class="button_style" id="setGameBtn" type="button">Set Game Variables</button>
 
   <p>Set UDP settings in-game</p>
   <div class="label_settings">UDP Broadcast Mode</div><h5>Off</h5>
@@ -30,14 +31,8 @@
   <h5>20 hz</h5>
   <div class="label_settings">UDP format:</div>
   <h5 id="udpFormat">--</h5>
-  
+</div>
 
-
+<script src="settings.js"></script>
 </body>
-
-
-<script src="../assets/settings.js"></script>
-
 </html>
-
-

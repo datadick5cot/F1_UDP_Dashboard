@@ -20,6 +20,28 @@ const ersBatteryTextEl = $('ers-battery-text');
 const scLabelEl = $('sc-label'), scDeltaEl = $('sc-delta'), noteEl = $('event-note');
 const sessionEl = $('session-name'), wxNowEl = $('wx-now'), wxNextEl = $('wx-next'), wxTimeEl = $('wx-time');
 const gapAheadEl = $('gap-ahead'), gapBehindEl = $('gap-behind');
+
+
+
+
+// ---- Full-screen takeover overlays (brake bias = orange, overtake = red) ----
+function makeOverlay(id, label) {
+    const el = document.createElement('div');
+    el.id = id;
+    el.className = 'big-overlay';
+    el.innerHTML = '<div class="big-label">' + label + '</div><div class="big-value">0%</div>';
+    document.body.appendChild(el);
+    return el;
+}
+const brakeBiasOverlayEl = makeOverlay('brake-bias-overlay', 'BRAKE BIAS');
+const overtakeOverlayEl  = makeOverlay('overtake-overlay', 'OVERTAKE');
+const brakeBiasBigEl = brakeBiasOverlayEl.querySelector('.big-value');
+const overtakeBigEl  = overtakeOverlayEl.querySelector('.big-value');
+const BIAS_SHOW_MS = 3000;       // ms screen remain overlayed 
+let lastBrakeBias = null;
+let brakeBiasTimer = null;
+
+
 const wxRainEl = $('wx-rain') || document.querySelector('.wx-rain') || $('.wx-rain');
 
 const flWearBarEl = $('fl-wear-bar'), frWearBarEl = $('fr-wear-bar');
@@ -152,8 +174,9 @@ function checkStale() {
     return stale;
 }
 
-// One poll at a time: fetch, update, THEN schedule the next. (setInterval kept firing while a slow
-// device was still busy drawing, so updates piled up and made the slowdown worse.)
+
+
+
 const POLL_MS = 100;
 async function pollLoop() {
     const t0 = performance.now();
@@ -163,12 +186,10 @@ async function pollLoop() {
     } catch (err) {
         console.error('poll:', err);
     }
-    // wait out the rest of the interval, but always leave at least 50ms for the browser to paint
     setTimeout(pollLoop, Math.max(50, POLL_MS - (performance.now() - t0)));
 }
 pollLoop();
 
-// Race events: show the code briefly. Swap in nicer wording per event code if you like.
 let noteTimer = null;
 function showEvent(code) {
     if (!code || !noteEl) return;
@@ -188,7 +209,7 @@ function updateExtras(p, g) {
     const now = g.m_weather ?? telemetryState.m_weather;
     if (now !== undefined) wxNowEl.innerText = WEATHER_ICONS[now] ?? '-';
 
-    // Forecast: only samples for the current session, soonest first
+    // Forecast
     const all = g.m_weatherForecastSamples ?? telemetryState.m_weatherForecastSamples ?? [];
     const samples = all
         .filter(s => st === undefined || s.m_sessionType === st)
@@ -199,7 +220,7 @@ function updateExtras(p, g) {
         wxNextEl.innerText = WEATHER_ICONS[next.m_weather] ?? '-';
         wxTimeEl.innerText = '+' + next.m_timeOffset + 'm';
 
-        // Rain chance for that forecast point (0-100)
+        // chance of rain (0-100)
         const rain = next.m_rainPercentage;
         if (wxRainEl) {
             if (rain !== undefined) {
@@ -211,7 +232,7 @@ function updateExtras(p, g) {
         }
     }
 
-    // Gaps in ms (backend sends both, derived from the lap data packet).
+    // Gaps in ms
     const ahead  = p.m_deltaToCarInFrontInMS ?? p.m_deltaToCarInFront ?? p.m_gapAhead;
     const behind = p.m_deltaToCarBehindInMS  ?? p.m_deltaToCarBehind  ?? p.m_gapBehind;
     gapAheadEl.innerText  = fmtGap(ahead);
@@ -235,18 +256,18 @@ function updateDashboard() {
         flagAlertEl.style.display = 'none';
     }
 
-    // Race events: show each new one once
+    // Race events
     const evSeq = telemetryState.m_eventSeq;
     if (evSeq !== undefined && evSeq !== lastEventSeq) {
         const firstSeen = lastEventSeq === null;
-        lastEventSeq = evSeq;     // record first, so a failure below can't make this retry (and fail) every tick
+        lastEventSeq = evSeq
         if (!firstSeen) {
             try { showEvent(telemetryState.m_eventName || telemetryState.m_eventStringCode); }
             catch (e) { console.error('event note:', e); }
         }
     }
 
-    // Safety car / VSC banner (status 1 = SC, 2 = VSC)
+    // Safety car / VSC banner 
     const scStatus = globalData.m_safetyCarStatus ?? playerCarData.m_safetyCarStatus ?? telemetryState.m_safetyCarStatus;
     const scDelta  = playerCarData.m_safetyCarDelta ?? globalData.m_safetyCarDelta ?? telemetryState.m_safetyCarDelta;
     const scOut = scStatus === 1 || scStatus === 2;
@@ -273,14 +294,28 @@ function updateDashboard() {
         speedEl.innerText = `${Math.round(playerCarData.m_speed)} MPH`;
     }
 
-    
+
+
+
+
+
     // Brake bias
     if (playerCarData.m_brakeBias !== undefined) {
-        brakeBiasEl.innerText = `${playerCarData.m_brakeBias}%`;
+        const bb = playerCarData.m_brakeBias;
+        brakeBiasEl.innerText = `${bb}%`;
+        if (lastBrakeBias !== null && bb !== lastBrakeBias) {
+            brakeBiasBigEl.innerText = `${bb}%`;
+            brakeBiasOverlayEl.classList.add('active');
+            clearTimeout(brakeBiasTimer);
+            brakeBiasTimer = setTimeout(() => brakeBiasOverlayEl.classList.remove('active'), BIAS_SHOW_MS);
+        }
+        lastBrakeBias = bb;
     }
+
 
     // ERS mode
     if (playerCarData.m_ersDeployMode !== undefined) {
+        overtakeOverlayEl.classList.toggle('active', playerCarData.m_ersDeployMode === 3);   // red screen while in Overtake
         const ersInfo = ersModeMap[playerCarData.m_ersDeployMode];
         if (ersInfo) {
             ersModeEl.innerText = ersInfo.text;
@@ -288,11 +323,14 @@ function updateDashboard() {
         }
     }
 
+
     // ERS store (yellow ring)
     if (playerCarData.m_ersStoreEnergy !== undefined) {
         const MAX_ERS_STORE = 4000000;
         const pct = (playerCarData.m_ersStoreEnergy / MAX_ERS_STORE) * 100;
         ersBatteryTextEl.innerText = `${Math.round(pct)}%`;
+
+        overtakeBigEl.innerText = `${Math.round(pct)}%`;
         ersStoreCircleEl.style.setProperty('--ers-store-percent', `${pct}%`);
         const glow = pct / 100;
         ersStoreCircleEl.style.boxShadow = `0 0 ${15 * glow}px rgba(255, 235, 59, ${glow * 0.8})`;
