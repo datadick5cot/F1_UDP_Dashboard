@@ -494,3 +494,24 @@ function dismissDamage() {   // tap/swipe still closes it early
     });
     panelEl.addEventListener('pointercancel', () => { tracking = false; });
 })();
+
+
+
+function updateClock() {
+    const now = new Date();
+
+    document.getElementById("clock").textContent =
+        now.toLocaleTimeString('en-GB');
+
+    document.getElementById("date").textContent =
+        now.toLocaleDateString('en-GB', {
+            weekday: 'short',
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric'
+        }).toUpperCase();
+}
+
+updateClock();
+setInterval(updateClock, 1000);
+
