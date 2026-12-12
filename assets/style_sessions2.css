@@ -342,12 +342,14 @@ body.stale #damage-panel {
     align-items: center;
 }
 
+
+
 #led_cluster_off {
+    width: 30%;
+    height: 10vh;
     display: flex;
     align-items: center;
-    justify-content: center;
-    gap: 15px;
-    width: 30%;
+    justify-content: space-around;
 }
 
 /* Main engine off content */
