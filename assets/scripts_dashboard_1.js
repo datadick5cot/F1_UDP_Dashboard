@@ -300,8 +300,8 @@ function updateDashboard() {
 
 
     // Brake bias
-    if (playerCarData.m_brakeBias !== undefined) {
-        const bb = playerCarData.m_brakeBias;
+    if (playerCarData.m_frontBrakeBias !== undefined) {
+        const bb = playerCarData.m_frontBrakeBias;
         brakeBiasEl.innerText = `${bb}%`;
         if (lastBrakeBias !== null && bb !== lastBrakeBias) {
             brakeBiasBigEl.innerText = `${bb}%`;
@@ -660,5 +660,3 @@ setInterval(updateClock, 1000);
     }
     setInterval(poll, 100);
 })();
-
-

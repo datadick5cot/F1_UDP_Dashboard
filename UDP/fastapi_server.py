@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from fastapi.responses import JSONResponse
 import uvicorn
 import os
 import json
@@ -47,8 +48,7 @@ class TelemetryServer:
     def _setup_routes(self):
         @self.app.get("/telemetry")
         def telemetry():
-            data = get_latest_data()
-            return data
+            return JSONResponse(get_latest_data())
 
         @self.app.get("/config")
         def get_config():
@@ -75,6 +75,4 @@ class TelemetryServer:
     # ------------------ RUN SERVER ------------------
 
     def run(self, host="0.0.0.0", port=8000):
-        uvicorn.run(self.app, host=host, port=port, log_level="info")
-        
-        
+        uvicorn.run(self.app, host=host, port=port, log_level="warning", access_log=False)
