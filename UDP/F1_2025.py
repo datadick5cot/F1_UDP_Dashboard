@@ -713,7 +713,7 @@ EventCodes = {'SSTA': 'Session Started',
 
 
 
-# Events that fire constantly or for every car; not worth a toast. Edit to taste.
+# Events that fire constantly or for every car
 IGNORED_EVENTS = {'BUTN', 'SPTP', 'OVTK', 'COLL'}
 _event_seq = 0   # bumps once per shown event so the dashboard can tell a new one from a repeat
 
@@ -757,6 +757,10 @@ UDP_PORT = 20777
 data_queue = asyncio.Queue(maxsize=100)
 latest_data = {
     'player_car_data': {
+        'm_sector': 0,
+        'm_sector1TimeMS': 0,
+        'm_sector2TimeMS': 0,
+        'm_sectorBest': [0, 0, 0],
         'm_speed': 0,
         'm_throttle': 0.0,
         'm_brake': 0.0,
@@ -801,6 +805,8 @@ latest_data = {
         'm_revLightsBitValue': 0,
     },
     'global_data': {
+        'm_sessionType': 0,
+        'm_sessionSectorBest': [0, 0, 0],
         'm_timeTrialRivalCarIdx': 255, # Keep global as it's an index for other packets
         'm_numActiveCars': 0,
         'm_weather': 0, # From Packet 1
@@ -876,6 +882,42 @@ def forecast_samples(pkt):
 
 # Data passed from UDP signal of the game require to be added to packet handle
 
+# ---- Sector time tracking (from Packet 11: Session History) ----
+car_sector_bests = {}    # carIdx -> [best S1, best S2, best S3] in ms (0 = none yet)
+_session_uid = None
+
+def sector_ms(minutes_part, ms_part):
+    return minutes_part * 60000 + ms_part
+
+def handle_session_history(pkt, hdr):
+    car = pkt.m_carIdx
+    if car >= 22:
+        return None
+    best_laps = [pkt.m_bestSector1LapNum, pkt.m_bestSector2LapNum, pkt.m_bestSector3LapNum]  # 1-based, 0 = none
+    bests = [0, 0, 0]
+    for s in range(3):
+        lap_num = best_laps[s]
+        if 1 <= lap_num <= min(pkt.m_numLaps, 100):
+            lap = pkt.m_lapHistoryData[lap_num - 1]
+            if s == 0:
+                bests[s] = sector_ms(lap.m_sector1TimeMinutesPart, lap.m_sector1TimeMSPart)
+            elif s == 1:
+                bests[s] = sector_ms(lap.m_sector2TimeMinutesPart, lap.m_sector2TimeMSPart)
+            else:
+                bests[s] = sector_ms(lap.m_sector3TimeMinutesPart, lap.m_sector3TimeMSPart)
+    car_sector_bests[car] = bests
+
+    session_best = []
+    for s in range(3):
+        times = [b[s] for b in car_sector_bests.values() if b[s] > 0]
+        session_best.append(min(times) if times else 0)
+
+    result = {'global_data': {'m_sessionSectorBest': session_best}}
+    if car == hdr.m_playerCarIndex:
+        result['player_car_data'] = {'m_sectorBest': bests}
+    return result
+
+
 PACKET_HANDLERS = {
         0: lambda pkt, hdr: {
         # Motion
@@ -890,6 +932,7 @@ PACKET_HANDLERS = {
             'm_airTemperature': pkt.m_airTemperature,
             'm_sessionTimeLeft': pkt.m_sessionTimeLeft,
             'm_sessionDuration': pkt.m_sessionDuration,
+            'm_sessionType': pkt.m_sessionType,
             'm_safetyCarStatus': pkt.m_safetyCarStatus,
             'm_gamePaused': pkt.m_gamePaused,
             'm_sessionType': pkt.m_sessionType,
@@ -915,6 +958,10 @@ PACKET_HANDLERS = {
             "m_currentLapNum" : pkt.m_lapData[hdr.m_playerCarIndex].m_currentLapNum,
             "m_deltaToRaceLeaderMinutesPart": pkt.m_lapData[hdr.m_playerCarIndex].m_deltaToRaceLeaderMinutesPart,
             "m_deltaToRaceLeaderMSPart": pkt.m_lapData[hdr.m_playerCarIndex].m_deltaToRaceLeaderMSPart,
+            "m_sector": pkt.m_lapData[hdr.m_playerCarIndex].m_sector,
+            "m_sector1TimeMS": sector_ms(pkt.m_lapData[hdr.m_playerCarIndex].m_sector1TimeMinutesPart, pkt.m_lapData[hdr.m_playerCarIndex].m_sector1TimeMSPart),
+            "m_sector2TimeMS": sector_ms(pkt.m_lapData[hdr.m_playerCarIndex].m_sector2TimeMinutesPart, pkt.m_lapData[hdr.m_playerCarIndex].m_sector2TimeMSPart),
+            "m_currentLapInvalid": pkt.m_lapData[hdr.m_playerCarIndex].m_currentLapInvalid,
             'm_safetyCarDelta': pkt.m_lapData[hdr.m_playerCarIndex].m_safetyCarDelta,
             **lap_gaps(pkt, hdr),
         },
@@ -1015,10 +1062,9 @@ PACKET_HANDLERS = {
         }}
     )(pkt.m_carDamageData[hdr.m_playerCarIndex]),
 
-    11: lambda pkt, hdr: {
-        # Session history
-    },
 
+    11: lambda pkt, hdr: handle_session_history(pkt, hdr),
+    
     12: lambda pkt, hdr: {
         # Tyre sets
     },
@@ -1047,11 +1093,22 @@ def get_latest_data():
     """Return a copy of the most recent telemetry dictionary."""
     return dict(latest_data)
 
-
 def handle_packet(packet_id, packet, header):
+    global _session_uid
+    reset = None
+    if header.m_sessionUID != _session_uid:          # new session: forget old sector bests
+        _session_uid = header.m_sessionUID
+        car_sector_bests.clear()
+        reset = {
+            'player_car_data': {'m_sectorBest': [0, 0, 0]},
+            'global_data': {'m_sessionSectorBest': [0, 0, 0]},
+        }
     handler = PACKET_HANDLERS.get(packet_id)
     processed_data = handler(packet, header) if handler else None
+    if reset:
+        processed_data = deep_merge(reset, processed_data) if processed_data else reset
     return processed_data
+
 
 
 def unpack_packet(data: bytes):
