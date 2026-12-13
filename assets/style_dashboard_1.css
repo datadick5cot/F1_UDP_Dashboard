@@ -421,6 +421,40 @@ body.stale #damage-panel {
 body.stale #brake-bias-overlay,
 body.stale #overtake-overlay { display: none !important; }
 
+/* =================================
+   QUALIFYING SECTOR TIMES
+   ================================= */
+#sector-panel {
+    display: none;
+    position: fixed;
+    left: 50%;
+    bottom: 3vh;                  /* move up/down to suit your layout */
+    transform: translateX(-50%);
+    gap: 1.2vw;
+    z-index: 900;                 /* below the brake bias / overtake takeovers */
+    font-family: 'Orbitron', sans-serif;
+    pointer-events: none;
+}
+#sector-panel.active { display: flex; }
 
+.sector-box {
+    min-width: 20vw;
+    padding: 1vh 1.2vw;
+    background: rgba(20, 20, 20, 0.92);
+    border: 3px solid #444;
+    border-radius: 12px;
+    color: #fff;
+    text-align: center;
+}
+.sector-name { font-size: 2.2vh; letter-spacing: 0.15em; opacity: 0.8; }
+.sector-time { font-size: 5vh; font-weight: 900; line-height: 1.15; }
+.sector-ref  { font-size: 1.8vh; opacity: 0.85; }
+
+.sector-box.running { border-color: #fff; }
+.sector-box.purple  { background: #b64cff; border-color: #b64cff; color: #000; }  /* fastest in session */
+.sector-box.green   { background: #00d65a; border-color: #00d65a; color: #000; }  /* your best */
+.sector-box.yellow  { background: #ffd600; border-color: #ffd600; color: #000; }  /* slower */
+
+body.stale #sector-panel { display: none !important; }
 
 
