@@ -264,40 +264,6 @@ body.stale .leds {
 body.stale .dash-frame { animation: none !important; background: #222 !important; transform: none !important; }
 body.stale .wear-bar-container { border-color: #333 !important; }
 
-/* =====================================================================
-   SESSION LAYOUTS
-   dashboard_scripts.js sets <body data-session="..."> to one of:
-   practice | quali (incl. sprint shootouts) | race | tt | unknown
-   .data-grid and .bottom-row are flex + space-between, so a block set to
-   display:none just drops out and the remaining blocks spread to fill the row.
-   Block classes: blk-lap blk-fuel blk-position blk-rejoin blk-bias blk-drs
-                  blk-session blk-rain blk-weather blk-gap-ahead blk-gap-behind
-   ===================================================================== */
-
-/* pratice show */
-/* current tyres
-downforce front and back 
-fuel
-current weather 
-chance of rain
-brake bias
-drs
-session name */
-
-
-/* Hide what a session doesn't need */
-body[data-session="practice"] :is(.blk-psw, .blk-rejoin, .blk-gap-ahead, .blk-gap-behind),
-body[data-session="quali"]    :is(.blk-psw, .blk-rejoin, .blk-gap-ahead, .blk-gap-behind),
-body[data-session="race"]    :is(),
-body[data-session="tt"]       :is(.blk-psw, .blk-position, .blk-rejoin, .blk-gap-ahead, .blk-gap-behind) {
-    display: none;
-}
-
-/* Emphasise what matters (examples - tweak or delete) */
-body[data-session="race"] :is(#gap-ahead, #gap-behind) { font-size: 72px; }
-body[data-session="race"] #gap-behind { color: #29b6f6; }
-body[data-session="tt"]   #lap-info,
-body[data-session="quali"] #lap-info { font-size: 72px; }
 
 
 
@@ -456,5 +422,25 @@ body.stale #overtake-overlay { display: none !important; }
 .sector-box.yellow  { background: #ffd600; border-color: #ffd600; color: #000; }  /* slower */
 
 body.stale #sector-panel { display: none !important; }
+
+
+
+/* =====================================================================
+   SESSION LAYOUTS
+   
+   ===================================================================== */
+/* Hide per session  */
+body[data-session="practice"] :is(.blk-psw, .blk-rejoin, .blk-gap-ahead, .blk-gap-behind),
+body[data-session="quali"]    :is(.blk-psw, .blk-rejoin, .blk-gap-ahead, .blk-gap-behind),
+body[data-session="race"]    :is(),
+body[data-session="tt"]       :is(.blk-psw, .blk-position, .blk-rejoin, .blk-gap-ahead, .blk-gap-behind) {
+    display: none;
+}
+
+/* Emphasise what matters (examples - tweak or delete) */
+body[data-session="race"] :is(#gap-ahead, #gap-behind) { font-size: 72px; }
+body[data-session="race"] #gap-behind { color: #29b6f6; }
+body[data-session="tt"]   #lap-info,
+body[data-session="quali"] #lap-info { font-size: 72px; }
 
 
