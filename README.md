@@ -23,3 +23,6 @@ This project lets you tap into full immersion without a massive cost
 ✅ Built entirely in **Python 🐍 and HTML 
 ✅ Modular design for easy customization  
 ✅ Real-time data visualization and logging support  
+
+
+Review images of Screenshots in the Screenshot folder to view working Dashboard

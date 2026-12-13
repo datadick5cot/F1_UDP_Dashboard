@@ -77,7 +77,7 @@ NUM_CARS = 22
 PLAYER = 0
 RIVAL = 1
 TOTAL_LAPS = 20
-SESSION_TYPE = 5         # 5 = Qualifying 1 (6 = Q2, 7 = Q3, 8 = Short Q, 9 = One-Shot Q, 10 = Race)
+SESSION_TYPE = 15         # 5 = Qualifying 1 (6 = Q2, 7 = Q3, 8 = Short Q, 9 = One-Shot Q, 10 = Race)
 LAP_TIME = 90.0          # seconds for the player to complete a lap
 TRACK_LEN = 5800         # metres
 TRACK_RX = 800.0         # oval track used for the motion packet (track map)
