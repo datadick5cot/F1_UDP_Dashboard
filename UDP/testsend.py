@@ -6,7 +6,7 @@ Simulates one player car (index 0) plus 21 AI cars driving round a track and sen
 every packet type at a realistic rate, with values that change over time so every
 part of the dashboard has something to show.
 
-Damage panel test cycle (default 60 s, 5 stages of 12 s):
+Damage panel test cycle (default 300 s, 5 stages of 60 s - damage changes are now rare):
     0  clean
     1  front wing L amber
     2  front wing L red, floor amber, brake RL amber  (tests amber -> red reappear)
@@ -18,6 +18,8 @@ Usage:
     python TestSend.py --ip 127.0.0.1
     python TestSend.py --duration 120
     python TestSend.py --damage-cycle 30
+    python TestSend.py --bias-every 20       # brake bias moves 1 point every 20 s (default 45)
+    python TestSend.py --overtake-every 60 --overtake-len 8   # Overtake burst (default 90 s / 10 s)
     python TestSend.py --skip final lobby    # leave some packet types out
 
 Any field name that doesn't exist in your F1_2025.py is reported once as [warn]
@@ -26,6 +28,7 @@ instead of being silently ignored (ctypes accepts misspelt attributes without er
 
 import argparse
 import math
+import random
 import socket
 import time
 
@@ -74,6 +77,7 @@ NUM_CARS = 22
 PLAYER = 0
 RIVAL = 1
 TOTAL_LAPS = 20
+SESSION_TYPE = 5         # 5 = Qualifying 1 (6 = Q2, 7 = Q3, 8 = Short Q, 9 = One-Shot Q, 10 = Race)
 LAP_TIME = 90.0          # seconds for the player to complete a lap
 TRACK_LEN = 5800         # metres
 TRACK_RX = 800.0         # oval track used for the motion packet (track map)
@@ -133,11 +137,14 @@ def get_local_ip():
 class Sim:
     """Shared clock/frame counter that every packet builder reads."""
 
-    def __init__(self, damage_cycle):
+    def __init__(self, damage_cycle, bias_every=45.0, overtake_every=90.0, overtake_len=10.0):
         self.t0 = time.monotonic()
         self.t = 0.0
         self.frame = 0
         self.damage_cycle = damage_cycle
+        self.bias_every = bias_every          # seconds between brake bias changes
+        self.overtake_every = overtake_every  # Overtake burst repeats every N seconds
+        self.overtake_len = overtake_len      # ...and lasts this many seconds
         self.event_idx = 0
         self.history_toggle = 0
 
@@ -224,6 +231,44 @@ def pit_window(t):
     return 20 <= (t % 60) < 26
 
 
+def sector_split(car, lap_num):
+    """(S1, S2, S3) in ms for a car on a given lap.
+
+    The three always add up to that car's lap time, but the split changes lap to lap
+    (and differs between the player and the rival) so the sector panel gets a mix of
+    purple / green / yellow results.
+    """
+    lap_ms = int((LAP_TIME + car * 0.05) * 1000)
+    k = (lap_num - 1) % TOTAL_LAPS
+    rng = random.Random(car * 1000 + k)                      # same answer every time for a given car/lap
+    a = rng.randint(-1000, 1000)                             # -1.0 .. +1.0 s
+    b = rng.randint(-1000, 1000)
+    s1 = lap_ms // 3 + a
+    s2 = lap_ms // 3 + b
+    return s1, s2, lap_ms - s1 - s2
+
+
+def best_sector_lap(car, idx, laps_done):
+    """1-based lap number of the car's best time in sector idx (0..2); 0 if no laps yet."""
+    if not laps_done:
+        return 0
+    return 1 + min(range(laps_done), key=lambda n: sector_split(car, n + 1)[idx])
+
+
+def brake_bias(sim):
+    """Front brake bias %. Moves one point every sim.bias_every seconds, so the brake
+    bias overlay is an occasional event rather than constant."""
+    return 56 + int(sim.t // sim.bias_every) % 4            # 56, 57, 58, 59, 56, ...
+
+
+def ers_mode(sim):
+    """0 none, 1 medium, 2 hotlap, 3 overtake. Overtake is a short burst at the end of
+    each sim.overtake_every window instead of a quarter of the time."""
+    if sim.t % sim.overtake_every >= sim.overtake_every - sim.overtake_len:
+        return 3
+    return 1 + int(sim.t // 20) % 2                         # medium / hotlap
+
+
 # --------------------------------------------------------------------------
 # Packet builders
 # --------------------------------------------------------------------------
@@ -267,7 +312,7 @@ def build_session(sim):
         m_airTemperature=int(22 + 3 * math.sin(sim.t / 25)),
         m_totalLaps=TOTAL_LAPS,
         m_trackLength=TRACK_LEN,
-        m_sessionType=15,                   # race
+        m_sessionType=SESSION_TYPE,         # 5 = qualifying (Q1)
         m_trackId=0,
         m_formula=0,
         m_sessionTimeLeft=int(max(0, 3600 - sim.t)),
@@ -284,7 +329,7 @@ def build_session(sim):
         w = (weather + k) % 6
         put(
             pkt.m_weatherForecastSamples[k],
-            m_sessionType=15,
+            m_sessionType=SESSION_TYPE,
             m_timeOffset=k * 5,
             m_weather=w,
             m_trackTemperature=28 - w,
@@ -317,14 +362,15 @@ def build_lap(sim):
         d = drive(sim.t, i)
         p = pos[i]
         lap_ms = int(d["lap_frac"] * (LAP_TIME + i * 0.05) * 1000)
-        last_lap = 0 if d["lap_num"] == 1 else 90000 + i * 100 + (d["lap_num"] * 37 + i * 11) % 800
-        sector = int(d["lap_frac"] * 3)
-        s_ms = int((LAP_TIME + i * 0.05) * 1000 / 3)
+        # Sector times are only "set" once the sector is complete, as in the real game
+        last_lap = 0 if d["lap_num"] == 1 else int((LAP_TIME + i * 0.05) * 1000)
+        split1, split2, _split3 = sector_split(i, d["lap_num"])
+        sector = 0 if lap_ms < split1 else (1 if lap_ms < split1 + split2 else 2)
 
         front_ms, front_min = split_ms(gap_to_car_ahead(p, sim.t))
         lead_ms, lead_min = split_ms(gap_to_leader(p, sim.t))
-        s1_ms, s1_min = split_ms(s_ms)
-        s2_ms, s2_min = split_ms(s_ms)
+        s1_ms, s1_min = split_ms(split1 if sector >= 1 else 0)
+        s2_ms, s2_min = split_ms(split2 if sector >= 2 else 0)
 
         player = i == PLAYER
         put(
@@ -354,7 +400,7 @@ def build_lap(sim):
             m_numUnservedDriveThroughPens=0,
             m_numUnservedStopGoPens=0,
             m_gridPosition=i + 1,
-            m_driverStatus=4,               # on track
+            m_driverStatus=(1 if player else 4),   # 1 = flying lap (player), 4 = on track (AI)
             m_resultStatus=2,               # active
             m_pitLaneTimerActive=int(player and in_pit),
             m_pitLaneTimeInLaneInMS=(int((sim.t % 60 - 20) * 1000) if (player and in_pit) else 0),
@@ -438,7 +484,7 @@ def build_setup(sim):
             m_frontAntiRollBar=6, m_rearAntiRollBar=6,
             m_frontSuspensionHeight=20, m_rearSuspensionHeight=30,
             m_brakePressure=100,
-            m_brakeBias=int(60 + 8 * math.sin(sim.t / 10)),     # 52..68
+            m_brakeBias=brake_bias(sim),
             m_engineBraking=50,
             m_frontLeftTyrePressure=23.0, m_frontRightTyrePressure=23.0,
             m_rearLeftTyrePressure=21.5, m_rearRightTyrePressure=21.5,
@@ -501,7 +547,7 @@ def build_status(sim):
             m_tractionControl=2,
             m_antiLockBrakes=1,
             m_fuelMix=1,
-            m_frontBrakeBias=int(60 + 8 * math.sin(sim.t / 10)),
+            m_frontBrakeBias=brake_bias(sim),
             m_pitLimiterStatus=int(player and in_pit),
             m_fuelInTank=float(tank),
             m_fuelCapacity=110.0,
@@ -518,7 +564,7 @@ def build_status(sim):
             m_enginePowerICE=float(400000 + 80000 * d["throttle"]),
             m_enginePowerMGUK=float(120000 * d["throttle"]),
             m_ersStoreEnergy=float(2000000 + 1900000 * math.sin(sim.t / 7)),
-            m_ersDeployMode=int(sim.t // 10) % 4,    # 0 none, 1 medium, 2 hotlap, 3 overtake
+            m_ersDeployMode=ers_mode(sim),           # 1 medium, 2 hotlap, 3 overtake (short bursts)
             m_ersHarvestedThisLapMGUK=float(harvest * 1500000),
             m_ersHarvestedThisLapMGUH=float(harvest * 700000),
             m_ersDeployedThisLap=float(harvest * 3500000),
@@ -631,21 +677,24 @@ def build_history(sim):
         m_numLaps=laps_done,
         m_numTyreStints=1,
         m_bestLapTimeLapNum=1 if laps_done else 0,
-        m_bestSector1LapNum=1 if laps_done else 0,
-        m_bestSector2LapNum=1 if laps_done else 0,
-        m_bestSector3LapNum=1 if laps_done else 0,
+        m_bestSector1LapNum=best_sector_lap(car, 0, laps_done),
+        m_bestSector2LapNum=best_sector_lap(car, 1, laps_done),
+        m_bestSector3LapNum=best_sector_lap(car, 2, laps_done),
     )
     for n in range(laps_done):
-        base = 90000 + car * 100 + (n * 53) % 700
+        s1, s2, s3 = sector_split(car, n + 1)
+        s1_ms, s1_min = split_ms(s1)
+        s2_ms, s2_min = split_ms(s2)
+        s3_ms, s3_min = split_ms(s3)
         put(
             pkt.m_lapHistoryData[n],
-            m_lapTimeInMS=base,
-            m_sector1TimeInMS=base // 3,
-            m_sector1TimeMinutesPart=0,
-            m_sector2TimeInMS=base // 3,
-            m_sector2TimeMinutesPart=0,
-            m_sector3TimeInMS=base - 2 * (base // 3),
-            m_sector3TimeMinutesPart=0,
+            m_lapTimeInMS=s1 + s2 + s3,
+            m_sector1TimeMSPart=s1_ms,
+            m_sector1TimeMinutesPart=s1_min,
+            m_sector2TimeMSPart=s2_ms,
+            m_sector2TimeMinutesPart=s2_min,
+            m_sector3TimeMSPart=s3_ms,
+            m_sector3TimeMinutesPart=s3_min,
             m_lapValidBitFlags=15,
         )
     put(
@@ -671,7 +720,7 @@ def build_tyres(sim):
             m_visualTyreCompound=compounds[c],
             m_wear=stint_wear if fitted else (k * 3) % 40,
             m_available=1,
-            m_recommendedSession=15,
+            m_recommendedSession=SESSION_TYPE,
             m_lifeSpan=max(0, 25 - stint_wear // 4),
             m_usableLife=25,
             m_lapDeltaTime=c * 400,
@@ -763,17 +812,21 @@ def main():
     ap.add_argument("--ip", default=None, help="destination IP (default: this machine's LAN IP)")
     ap.add_argument("--port", type=int, default=UDP_PORT)
     ap.add_argument("--duration", type=float, default=0, help="seconds to run (0 = until Ctrl+C)")
-    ap.add_argument("--damage-cycle", type=float, default=60, help="seconds per damage test cycle")
+    ap.add_argument("--damage-cycle", type=float, default=300, help="seconds per damage test cycle")
+    ap.add_argument("--bias-every", type=float, default=45, help="seconds between brake bias changes")
+    ap.add_argument("--overtake-every", type=float, default=90, help="Overtake burst repeats every N seconds")
+    ap.add_argument("--overtake-len", type=float, default=10, help="length of each Overtake burst in seconds")
     ap.add_argument("--skip", nargs="*", default=[], choices=keys, help="packet types to leave out")
     args = ap.parse_args()
 
     ip = args.ip or get_local_ip()
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    sim = Sim(args.damage_cycle)
+    sim = Sim(args.damage_cycle, args.bias_every, args.overtake_every, args.overtake_len)
     schedule = [[k, fn, 1.0 / hz, 0.0] for k, fn, hz in PACKETS if k not in args.skip]
 
     print(f"Sending test packets to {ip}:{args.port} (Ctrl+C to stop)")
-    print(f"Damage test cycle: {args.damage_cycle:.0f}s")
+    print(f"Damage test cycle: {args.damage_cycle:.0f}s | brake bias change every {args.bias_every:.0f}s | "
+          f"Overtake {args.overtake_len:.0f}s every {args.overtake_every:.0f}s | session type {SESSION_TYPE}")
     last_stage = -1
     try:
         while True:
