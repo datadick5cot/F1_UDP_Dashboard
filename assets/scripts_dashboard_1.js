@@ -553,3 +553,112 @@ function updateClock() {
 updateClock();
 setInterval(updateClock, 1000);
 
+// ================= QUALIFYING SECTOR TIMES =================
+(function () {
+    const TELEMETRY_URL = '/telemetry';       // same server that serves the page
+    const SECTOR_SESSIONS = [5, 6, 7, 8, 9];  // Q1, Q2, Q3, Short Q, One-Shot Q (add 1-4 to test in practice)
+    const ONLY_FLYING_LAPS = true;            // only show while m_driverStatus === 1 (flying lap)
+    const HOLD_MS = 6000;                     // how long the finished lap stays up after the line
+
+    const panel = document.createElement('div');
+    panel.id = 'sector-panel';
+    panel.innerHTML = [0, 1, 2].map(i => `
+        <div class="sector-box">
+            <div class="sector-name">S${i + 1}</div>
+            <div class="sector-time">--</div>
+            <div class="sector-ref"></div>
+            <div class="sector-ref"></div>
+        </div>`).join('');
+    document.body.appendChild(panel);
+    const boxes = Array.from(panel.querySelectorAll('.sector-box'));
+
+    function fmt(ms) {
+        if (!ms || ms <= 0) return '--';
+        const m = Math.floor(ms / 60000);
+        const s = Math.floor((ms % 60000) / 1000);
+        const t = ms % 1000;
+        const tt = String(t).padStart(3, '0');
+        return m > 0 ? `${m}:${String(s).padStart(2, '0')}.${tt}` : `${s}.${tt}`;
+    }
+
+    // purple = fastest in session, green = your best, yellow = slower
+    function classify(t, userRef, sessRef) {
+        if (!sessRef || t <= sessRef) return 'purple';
+        if (!userRef || t <= userRef) return 'green';
+        return 'yellow';
+    }
+
+    let prevLapNum = null, lastS1 = 0, lastS2 = 0, hold = null;
+
+    function update(data) {
+        const p = data.player_car_data || {};
+        const g = data.global_data || {};
+        const now = Date.now();
+
+        const lap = p.m_currentLapNum ?? 0;
+        const cur = p.m_currentLapTime ?? 0;
+        const idx = p.m_sector ?? 0;
+        const s1 = p.m_sector1TimeMS ?? 0;
+        const s2 = p.m_sector2TimeMS ?? 0;
+        const last = p.m_lastLapTimeInMS ?? 0;
+        const userBest = p.m_sectorBest ?? [0, 0, 0];
+        const sessBest = g.m_sessionSectorBest ?? [0, 0, 0];
+
+        // A new lap has started: work out the final sectors of the lap that just ended
+        if (prevLapNum !== null && lap > prevLapNum) {
+            const s3 = last - lastS1 - lastS2;
+            if (last > 0 && lastS1 > 0 && lastS2 > 0 && s3 > 0) {
+                hold = { times: [lastS1, lastS2, s3], until: now + HOLD_MS };
+            }
+        }
+        prevLapNum = lap;
+        if (s1 > 0) lastS1 = s1;
+        if (s2 > 0) lastS2 = s2;
+
+        const inSession = SECTOR_SESSIONS.includes(g.m_sessionType);
+        const holding = hold && now < hold.until;
+        const flying = !ONLY_FLYING_LAPS || p.m_driverStatus === 1;
+        if (!inSession || (!flying && !holding)) {
+            panel.classList.remove('active');
+            return;
+        }
+        panel.classList.add('active');
+
+        let times = [0, 0, 0];
+        const running = [false, false, false];
+        if (holding) {
+            times = hold.times;
+        } else if (idx === 0) {
+            times[0] = cur; running[0] = true;
+        } else if (idx === 1) {
+            times[0] = s1; times[1] = Math.max(cur - s1, 0); running[1] = true;
+        } else {
+            times = [s1, s2, Math.max(cur - s1 - s2, 0)]; running[2] = true;
+        }
+
+        boxes.forEach((box, i) => {
+            const t = times[i];
+            box.classList.remove('running', 'purple', 'green', 'yellow');
+            if (running[i]) {
+                box.classList.add('running');
+                if (userBest[i] > 0 && t > userBest[i]) box.classList.add('yellow');   // already slower than your best
+            } else if (t > 0) {
+                box.classList.add(classify(t, userBest[i], sessBest[i]));
+            }
+            box.querySelector('.sector-time').textContent = fmt(t);
+            const refs = box.querySelectorAll('.sector-ref');
+            refs[0].textContent = `SESSION ${fmt(sessBest[i])}`;
+            refs[1].textContent = `YOU ${fmt(userBest[i])}`;
+        });
+    }
+
+    async function poll() {
+        try {
+            const res = await fetch(TELEMETRY_URL);
+            update(await res.json());
+        } catch (e) { /* telemetry unavailable: leave the panel as it is */ }
+    }
+    setInterval(poll, 100);
+})();
+
+
