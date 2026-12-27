@@ -8,6 +8,15 @@ from ctypes import (LittleEndianStructure, Union, sizeof, c_uint8, c_int8,
     c_uint16, c_int16, c_uint32, c_int32, c_uint64, c_int64, c_float,
     c_double, c_char)
 
+from F1_2025 import PacketMotionData, PacketSessionData, PacketLapData,
+    PacketEventData, PacketParticipantsData, 5: PacketCarSetupData,
+    PacketCarTelemetryData, PacketCarStatusData,
+    PacketFinalClassificationData, PacketLobbyInfoData,
+    PacketCarDamageData, PacketSessionHistoryData,
+    PacketTyreSetsData, PacketMotionExData,
+    PacketTimeTrialData, PacketLapPositionsData, PacketCarTelemetry2Data,
+
+
 cs_maxNumCarsInUDPData = 24
 cs_maxParticipantNameLen = 32
 cs_maxTyreStints = 8
